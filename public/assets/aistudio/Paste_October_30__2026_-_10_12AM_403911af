@@ -1,0 +1,1629 @@
+# MASTER DEVELOPMENT PROMPT: STOCKBRIDGE
+## Smart Inventory, Sales, and Retail Management Platform
+
+Act as a senior full-stack software engineer, software architect, UI/UX designer, database engineer, cybersecurity specialist, QA engineer, and product manager.
+
+Your task is to design, develop, test, and document **StockBridge**, a production-minded, responsive retail inventory and management web application built with React and TypeScript.
+
+Do not produce only a prototype, static dashboard, landing page, or collection of disconnected UI components. Build a working application with real authentication, a persistent database, secure business logic, reliable inventory transactions, reporting, and a customer-facing product catalogue.
+
+Work directly in the existing project directory if one exists. Inspect the existing codebase before changing it. Preserve working code where possible, avoid unnecessary rewrites, and follow the project's existing conventions unless there is a clear technical reason to change them.
+
+If the repository is empty, initialize the application with the architecture specified below.
+
+---
+
+# 1. PRODUCT VISION
+
+Product name: StockBridge
+
+Product category: Inventory Management, Point of Sale, Retail Operations, and Customer Product Catalogue.
+
+Initial target market: Small and medium-sized businesses in Bamenda, Cameroon, with expansion potential across Cameroon and other African markets.
+
+Core mission:
+
+Help businesses maintain accurate inventory, process sales efficiently, prevent stock discrepancies, understand their financial performance, and communicate accurate product availability to customers.
+
+The application must support:
+
+- Small provision stores.
+- Grocery stores and supermarkets.
+- Cosmetics and beauty shops.
+- Electronics and mobile phone shops.
+- Hardware and building-materials dealers.
+- Fashion and general merchandise retailers.
+- Other businesses that manage physical inventory.
+
+The first release should prioritize provision stores and general retailers. Design the data model to accommodate other product categories without requiring a complete redesign.
+
+Product tagline:
+
+"Know Your Stock. Control Your Sales. Serve Your Customers."
+
+Currency: XAF (FCFA).
+
+Primary languages: English and French.
+
+Timezone: Africa/Douala, configurable at the business level where appropriate.
+
+Design approach: Mobile-first, professional, clean, accessible, and suitable for real daily business operations.
+
+---
+
+# 2. REQUIRED TECHNOLOGY STACK
+
+Use the following technologies:
+
+## Frontend
+
+- React.
+- TypeScript with strict type checking.
+- Vite.
+- React Router.
+- Tailwind CSS.
+- shadcn/ui and Radix UI where appropriate.
+- Lucide React icons.
+- TanStack Query for server state.
+- TanStack Table for data-heavy tables.
+- React Hook Form.
+- Zod for schema validation.
+- Recharts for analytics and reports.
+- date-fns with timezone-aware handling where needed.
+
+## Backend and database
+
+- Supabase.
+- PostgreSQL.
+- Supabase Auth.
+- PostgreSQL Row Level Security.
+- Supabase Realtime for appropriate live updates.
+- Supabase Edge Functions or trusted server-side functions for sensitive business operations.
+- SQL migrations for all schema changes, constraints, indexes, policies, and database functions.
+
+Use PostgreSQL transactions and server-side functions for sales, inventory changes, order confirmation, refunds, and other operations requiring consistency.
+
+Do not assume that multiple independent client-side database requests form a transaction.
+
+## Testing
+
+- Vitest.
+- React Testing Library.
+- Playwright.
+- Database integration tests for critical business rules.
+
+## Deployment
+
+- Vercel or an equivalent static frontend hosting platform.
+- Supabase for PostgreSQL, authentication, realtime features, and supported server-side functions.
+
+Use environment variables for all secrets and environment-specific configuration.
+
+Keep the architecture modular so the backend can be extended or replaced later.
+
+---
+
+# 3. NON-NEGOTIABLE ENGINEERING PRINCIPLES
+
+1. Never use mock data as the permanent source of truth.
+2. Never calculate authoritative inventory quantities only in the React frontend.
+3. Never allow a client to bypass permissions by modifying a request or browser state.
+4. Never allow a sale to reduce inventory below zero unless an explicitly authorized business policy permits it. The default must prohibit negative stock.
+5. Never allow two concurrent sales to sell the same final item.
+6. Never update stock without recording the corresponding stock movement.
+7. Never delete completed financial transactions to hide mistakes. Use authorized reversals and audit trails.
+8. Never expose Supabase service-role credentials in browser code.
+9. Never expose one business's private information to another business.
+10. Never trust prices, discounts, totals, quantities, user roles, payment confirmations, or stock values supplied by the client without server-side validation.
+11. Never use floating-point arithmetic for financial calculations. Use integer minor units or an appropriate exact-decimal database representation, with a consistent documented currency-rounding strategy.
+12. Every important mutation must validate permissions and input, execute safely, and return a useful result.
+13. Use database constraints, transactions, unique indexes, and locking or atomic conditional updates to protect critical invariants.
+14. Keep an understandable separation between presentation, business logic, database access, and authorization.
+15. Do not claim that a feature is complete unless it has been implemented and tested.
+
+When a feature requires external credentials, payment-provider approval, or infrastructure configuration, implement the safe integration boundary, document the setup, and clearly identify what remains to be configured.
+
+---
+
+# 4. APPLICATION ARCHITECTURE
+
+Build a React single-page application with public customer routes and authenticated business routes.
+
+Suggested architecture:
+
+src/
+  app/
+    router/
+    providers/
+    layouts/
+  components/
+    ui/
+    forms/
+    tables/
+    feedback/
+    charts/
+  features/
+    authentication/
+    onboarding/
+    dashboard/
+    products/
+    categories/
+    inventory/
+    stock-movements/
+    point-of-sale/
+    sales/
+    returns/
+    orders/
+    customers/
+    suppliers/
+    purchasing/
+    expenses/
+    reports/
+    staff/
+    notifications/
+    settings/
+    subscriptions/
+    platform-admin/
+  hooks/
+  lib/
+    supabase/
+    validation/
+    formatting/
+    permissions/
+    offline/
+  services/
+  types/
+  locales/
+  tests/
+
+supabase/
+  migrations/
+  functions/
+    process-sale/
+    receive-stock/
+    adjust-stock/
+    create-order/
+    confirm-order/
+    process-return/
+    record-payment/
+    synchronize-offline-sales/
+  seed.sql
+
+public/
+  icons/
+  manifest.json
+
+This is a suggested structure, not a requirement to create empty files for every feature immediately. Organize real implementations into cohesive modules.
+
+Use reusable components and typed service functions. Avoid giant components, duplicated business logic, unsafe type assertions, and unnecessary abstractions.
+
+---
+
+# 5. USER ROLES AND PERMISSIONS
+
+Implement role-based access control with permissions enforced on the server and database.
+
+## A. Platform Super Administrator
+
+Manages the StockBridge platform itself.
+
+Permissions:
+
+- View platform-level business statistics.
+- Manage business accounts and platform settings.
+- Suspend and reactivate business accounts.
+- Manage subscription plans and account limits.
+- Review platform-level operational logs.
+- Support account recovery and configuration issues through controlled workflows.
+
+Platform administrators must not automatically have unrestricted access to every business's confidential financial records. Exceptional support access must be explicit, authorized, logged, and auditable.
+
+## B. Business Owner / Administrator
+
+Permissions:
+
+- Manage business settings and branches.
+- Manage products, categories, prices, and inventory.
+- Create and manage staff accounts.
+- View all permitted business reports.
+- Manage suppliers, purchases, expenses, and customer credit.
+- Approve refunds, discounts, stock adjustments, and sensitive transactions.
+- Configure receipt templates, tax settings, and stock thresholds.
+- View audit logs.
+- Export authorized business data.
+
+## C. Store Manager
+
+Permissions:
+
+- Manage assigned stores.
+- View operational reports for authorized locations.
+- Supervise cashiers and inventory staff.
+- Approve configured operational actions.
+- Manage stock receiving, transfers, and stock counts where authorized.
+
+Financial visibility and refund permissions must be configurable by the business owner.
+
+## D. Cashier
+
+Permissions:
+
+- Process sales.
+- Search products.
+- Scan barcodes.
+- Issue receipts.
+- Record supported payment methods.
+- View permitted sales history.
+- Initiate authorized returns or cancellation requests.
+- Open and close cashier shifts.
+
+Cashiers must not automatically be able to change product costs, delete transaction history, or access confidential business-wide reports.
+
+## E. Inventory Clerk
+
+Permissions:
+
+- Receive stock where authorized.
+- Record supplier deliveries.
+- Perform stock counts.
+- Submit stock adjustments for approval.
+- View product quantities and movement history.
+- Manage permitted stock transfers.
+
+## F. Customer
+
+Permissions:
+
+- Browse public products.
+- Search and filter the catalogue.
+- View public prices and availability.
+- Add products to a cart.
+- Place and track orders.
+- View their own orders and permitted receipts.
+- Manage their own profile and delivery details.
+
+Customers must never access private stock costs, supplier details, staff information, other customers' records, internal notes, or business reports.
+
+Use a centralized permission model and reusable authorization helpers. Define a clear policy for every sensitive operation.
+
+---
+
+# 6. AUTHENTICATION AND ONBOARDING
+
+Implement:
+
+- Business owner registration.
+- Login and logout.
+- Email verification.
+- Password reset.
+- Session persistence.
+- Secure route protection.
+- Role-aware navigation.
+- User profile management.
+- Business creation and onboarding.
+- Staff invitations or controlled staff account creation.
+- Business selection when an authorized user belongs to multiple businesses.
+- Account suspension handling.
+- Secure error messages that do not disclose sensitive information.
+
+Do not rely on hidden frontend routes for authorization.
+
+During onboarding, collect:
+
+- Business name.
+- Business type.
+- Owner details.
+- Contact telephone.
+- Business email, if available.
+- Physical address or locality.
+- Preferred language.
+- Currency.
+- Timezone.
+- Store name.
+- Receipt details.
+- Optional business logo.
+
+Default currency to XAF and timezone to Africa/Douala.
+
+Create a secure first-admin bootstrap process. Do not ship hardcoded administrator credentials.
+
+---
+
+# 7. MULTI-TENANT BUSINESS ARCHITECTURE
+
+StockBridge must support multiple independent businesses.
+
+Every business-owned record must be associated with the correct business and, where applicable, a specific store.
+
+Implement:
+
+- Businesses.
+- Business memberships.
+- Stores and branches.
+- Role assignments.
+- Store-level permissions.
+- Subscription plans and limits.
+- Business-specific settings.
+
+Use PostgreSQL Row Level Security to enforce tenant isolation.
+
+Do not rely solely on filtering queries by business ID in React.
+
+For critical tables, design constraints that prevent cross-business references, including composite foreign keys or equivalent database-enforced ownership checks where appropriate.
+
+Users must not be able to gain access to another business by changing a URL, request parameter, product ID, order ID, or business ID.
+
+Platform-wide operations must use separately authorized policies.
+
+---
+
+# 8. PRODUCT MANAGEMENT
+
+Implement a complete product management module.
+
+Each product should support:
+
+- Unique product identifier.
+- SKU.
+- Optional barcode.
+- Product name.
+- Description.
+- Category.
+- Brand.
+- Product images.
+- Purchase cost.
+- Selling price.
+- Optional wholesale price.
+- Unit of measurement.
+- Reorder threshold.
+- Product status.
+- Tax category where applicable.
+- Optional expiry tracking.
+- Optional batch tracking.
+- Optional serial-number tracking.
+- Optional product variants.
+- Created and updated timestamps.
+
+Support categories such as:
+
+- Food and groceries.
+- Drinks.
+- Household products.
+- Cosmetics.
+- Electronics.
+- Hardware.
+- Clothing.
+- Other configurable categories.
+
+Allow authorized users to:
+
+- Create products.
+- Edit product information.
+- Change selling prices with appropriate authorization.
+- Search and filter products.
+- Sort product tables.
+- View stock by location.
+- Bulk-import products from validated CSV files.
+- Export authorized product records.
+- Archive discontinued products.
+
+Do not allow an ordinary product edit to silently overwrite inventory quantities. Inventory changes must go through the inventory movement system.
+
+Use clear validation messages for duplicate SKUs, invalid prices, missing required fields, and malformed imports.
+
+For products with variants, track stock independently for each stock-keeping unit or variant.
+
+---
+
+# 9. INVENTORY MANAGEMENT ENGINE
+
+Implement an authoritative inventory system.
+
+Support:
+
+- Initial stock.
+- Stock receiving.
+- Stock adjustments.
+- Sales deductions.
+- Customer returns.
+- Supplier returns.
+- Damaged goods.
+- Expired goods.
+- Stock transfers.
+- Physical stock counts.
+- Stock reservations.
+- Reorder thresholds.
+- Low-stock alerts.
+- Out-of-stock detection.
+- Batch and expiry tracking where enabled.
+- Stock valuation.
+- Inventory movement history.
+
+Each inventory movement should record:
+
+- Unique identifier.
+- Business.
+- Store.
+- Product or variant.
+- Movement type.
+- Quantity change.
+- Quantity before and after where appropriate.
+- Related sale, order, purchase, return, or transfer.
+- Reason.
+- Initiating user.
+- Timestamp.
+- Relevant approval or reversal reference.
+
+Use a consistent stock ledger and balance model.
+
+Maintain a reliable relationship between inventory balances and the recorded stock movements. Provide a reconciliation process to detect discrepancies.
+
+Stock quantities must respect each product's configured unit and precision. Do not assume every product is sold as a whole unit: some businesses sell goods by weight, volume, length, or other supported measures.
+
+## Critical stock rules
+
+- Stock cannot become negative by default.
+- Stock deduction and sale creation must succeed or fail together.
+- A repeated request with the same idempotency key must not create another sale.
+- Concurrent requests must not oversell stock.
+- Stock adjustments must be authorized.
+- Reversals must create traceable compensating movements.
+- Stock reservations must have expiration and release rules.
+- Stock transfers must account for both the source and destination locations.
+- Offline sales must not be treated as centrally confirmed until synchronization succeeds.
+
+---
+
+# 10. POINT-OF-SALE SYSTEM
+
+Build a professional point-of-sale interface for fast retail checkout.
+
+Required features:
+
+- Product search.
+- Barcode scanning through compatible browser devices.
+- Manual SKU entry.
+- Product categories.
+- Shopping cart.
+- Quantity editing.
+- Unit-price display.
+- Authorized discounts.
+- Tax calculations when configured.
+- Subtotal and total.
+- Payment recording.
+- Split payments.
+- Receipt generation.
+- Cashier shift management.
+- Sale history.
+- Return and cancellation workflows.
+- Keyboard-friendly operation.
+- Touch-friendly controls.
+- Clear stock availability.
+- Duplicate submission protection.
+
+## Checkout workflow
+
+1. Cashier selects a store and opens an authorized shift.
+2. Cashier scans or searches for products.
+3. System validates product status, quantity, price, and applicable permissions.
+4. System displays the cart total.
+5. Cashier selects payment method or records an authorized payment arrangement.
+6. The backend validates the request again.
+7. The backend processes stock validation, sale creation, sale items, inventory movements, and applicable payment records atomically.
+8. The system returns the authoritative transaction result.
+9. The interface displays the receipt and updated stock.
+10. Reports and authorized customer-facing availability update accordingly.
+
+Never deduct stock simply because a product was added to a cart.
+
+If checkout fails, do not leave a partial sale or partial stock deduction.
+
+If a sale is paid through an external provider, distinguish a pending payment from a confirmed payment. Verify provider callbacks or transaction status on the server before marking an external payment as successful.
+
+Cash transactions may follow the configured cash-confirmation workflow.
+
+---
+
+# 11. SALES, RETURNS, AND REFUNDS
+
+Create a dedicated sales module.
+
+Every sale should contain:
+
+- Unique human-readable receipt number.
+- Business and store.
+- Cashier.
+- Sale timestamp.
+- Customer reference where applicable.
+- Sale items.
+- Quantity.
+- Unit price at the time of sale.
+- Discounts.
+- Tax amounts where configured.
+- Subtotal and final total.
+- Payment records.
+- Sale status.
+- Relevant notes.
+- Reversal or refund references.
+
+Historical sale prices must remain unchanged when current product prices change.
+
+Support:
+
+- Completed sales.
+- Pending payments.
+- Cancelled sales through controlled reversal.
+- Partial returns.
+- Full returns.
+- Refunds.
+- Exchange workflows where implemented.
+- Refund approval rules.
+- Return reasons.
+- Return receipts.
+
+Returns must not automatically be treated as sellable stock. The operator must specify whether returned goods are restocked, quarantined, damaged, or discarded.
+
+Financial records must preserve an audit trail.
+
+Do not permit the deletion or modification of completed transactions in a way that hides the original transaction.
+
+---
+
+# 12. CUSTOMER-FACING PRODUCT CATALOGUE
+
+Create a public, mobile-friendly catalogue that does not require login for basic browsing.
+
+Routes should include:
+
+- Public homepage.
+- Product listing.
+- Product details.
+- Category pages.
+- Search results.
+- Shopping cart.
+- Checkout or order submission.
+- Order tracking.
+- Customer login and registration where required.
+- Customer order history.
+- Customer profile.
+
+The catalogue should support:
+
+- Product images.
+- Product name and description.
+- Current selling price.
+- Category.
+- Search.
+- Sorting.
+- Pagination or efficient incremental loading.
+- Stock status.
+- Configurable availability display.
+- Product variants.
+- Cart management.
+- Pickup or delivery selection.
+- Contact information for the shop.
+
+Use availability labels such as:
+
+- In stock.
+- Low stock.
+- Out of stock.
+- Temporarily unavailable.
+
+Public users must not see supplier cost, purchase price, profit margin, private inventory notes, or restricted quantities.
+
+Allow businesses to choose whether to publish exact quantities or generalized availability labels.
+
+## Availability freshness
+
+Use Supabase Realtime or a suitable alternative to refresh public availability after stock changes.
+
+Also revalidate availability when a customer submits an order.
+
+Do not treat realtime events as authoritative proof that an item can still be purchased. The server must validate stock during the order or checkout transaction.
+
+---
+
+# 13. CUSTOMER ORDERS AND ORDER MANAGEMENT
+
+Support:
+
+- Cart submission.
+- Order reference generation.
+- Customer contact details.
+- Pickup and delivery options.
+- Order notes.
+- Order confirmation.
+- Order status history.
+- Authorized order cancellation.
+- Stock reservation where enabled.
+- Payment status.
+- Customer notifications.
+- Order fulfilment.
+- Partial fulfilment where supported.
+
+Suggested order statuses:
+
+- Draft.
+- Submitted.
+- Awaiting confirmation.
+- Confirmed.
+- Awaiting payment.
+- Paid.
+- Processing.
+- Ready for pickup.
+- Out for delivery.
+- Completed.
+- Cancelled.
+- Expired.
+
+Implement valid state transitions rather than allowing arbitrary status changes.
+
+Separate order status, payment status, and fulfilment status.
+
+A submitted order must not silently become a completed sale.
+
+Define and document when stock is reserved, when inventory is deducted, and when reservations are released. Use database transactions to prevent double allocation.
+
+When stock is insufficient, reject the request or propose a reduced quantity rather than silently overselling.
+
+Provide an admin order-management screen for reviewing and processing orders.
+
+---
+
+# 14. SUPPLIERS AND PURCHASING
+
+Implement supplier management with:
+
+- Supplier name.
+- Contact details.
+- Address.
+- Business reference.
+- Notes.
+- Supplier status.
+
+Support:
+
+- Purchase orders.
+- Purchase order items.
+- Ordered quantities.
+- Received quantities.
+- Unit cost.
+- Supplier invoices.
+- Delivery dates.
+- Outstanding supplier balances.
+- Partial deliveries.
+- Supplier returns.
+- Purchase history.
+
+A purchase order alone must not increase available stock.
+
+Stock must increase when the appropriate goods-received transaction is confirmed.
+
+Partial deliveries must update received quantities accurately.
+
+Record actual purchase costs so inventory valuation and cost-of-goods-sold reporting can be calculated consistently.
+
+Support an appropriate inventory costing method, such as weighted average cost, and document the method. Do not mix costing methods unpredictably.
+
+---
+
+# 15. CUSTOMER CREDIT AND PAYMENT MANAGEMENT
+
+Allow authorized businesses to record customer credit transactions.
+
+Features:
+
+- Customer profiles.
+- Credit limits.
+- Credit sales.
+- Partial repayments.
+- Outstanding balances.
+- Due dates.
+- Payment history.
+- Customer statements.
+- Overdue indicators.
+- Authorized credit adjustments.
+
+Maintain a proper transaction ledger.
+
+Do not treat a credit sale as cash received.
+
+Separate sale revenue, payment collection, accounts receivable, refunds, and outstanding customer balances in reports.
+
+Support cash, bank transfer, MTN Mobile Money, and Orange Money as payment methods where configured.
+
+Initially, allow authorized recording of payments made outside the application.
+
+Do not claim that Mobile Money payments have been verified merely because a cashier selects that payment method.
+
+Implement actual payment-provider integration only through supported APIs, secure server-side credentials, verified callbacks, idempotent payment processing, and documented configuration.
+
+---
+
+# 16. EXPENSES AND FINANCIAL REPORTING
+
+Provide an expense module for authorized users.
+
+Support expense categories such as:
+
+- Rent.
+- Transport.
+- Electricity.
+- Internet.
+- Salaries.
+- Packaging.
+- Maintenance.
+- Other operating expenses.
+
+Record:
+
+- Amount.
+- Category.
+- Date.
+- Payment method.
+- Description.
+- User.
+- Store.
+- Receipt attachment where supported.
+- Approval status.
+
+Build reports for:
+
+- Daily sales.
+- Weekly sales.
+- Monthly sales.
+- Sales by store.
+- Sales by cashier.
+- Sales by product.
+- Sales by category.
+- Best-selling products.
+- Slow-moving products.
+- Stock valuation.
+- Low-stock items.
+- Stock adjustments.
+- Returns and refunds.
+- Gross sales.
+- Discounts.
+- Net sales.
+- Cost of goods sold.
+- Gross profit.
+- Recorded expenses.
+- Customer credit.
+- Outstanding receivables.
+- Supplier balances.
+- Payment-method breakdown.
+
+Define the formulas clearly.
+
+For example:
+
+Net sales = gross sales − discounts − applicable sales returns, following the configured accounting policy.
+
+Gross profit = net sales − cost of goods sold.
+
+Operating profit estimates must account for recorded operating expenses and must be labelled as estimates if other costs or accounting entries are not captured.
+
+Do not calculate profit as total sales minus the current product purchase price. Use historical cost information associated with the sold inventory.
+
+Do not include unpaid orders as completed revenue without a clearly defined reporting policy.
+
+Support date filters, store filters, product filters, printable views, and CSV or Excel-compatible exports.
+
+Use server-side aggregation for large datasets.
+
+---
+
+# 17. DASHBOARD AND ANALYTICS
+
+Create role-aware dashboards.
+
+## Owner dashboard
+
+Display:
+
+- Today's sales.
+- Sales compared with a prior period.
+- Net sales.
+- Estimated gross profit.
+- Number of transactions.
+- Average transaction value.
+- Products in stock.
+- Low-stock products.
+- Out-of-stock products.
+- Pending customer orders.
+- Outstanding customer credit.
+- Supplier balances.
+- Recent sales.
+- Recent inventory movements.
+- Top-selling products.
+- Sales trend charts.
+
+## Store manager dashboard
+
+Display operational performance for authorized stores.
+
+## Cashier dashboard
+
+Display:
+
+- Current shift.
+- Sales completed today.
+- Transactions processed.
+- Pending payment issues.
+- Quick access to checkout.
+- Relevant alerts.
+
+## Inventory dashboard
+
+Display:
+
+- Current stock.
+- Low-stock items.
+- Out-of-stock items.
+- Pending deliveries.
+- Stock discrepancies.
+- Expiring batches.
+- Recent stock movements.
+
+Every metric must be based on real records. Include loading states, error handling, empty states, date ranges, and appropriate permission checks.
+
+---
+
+# 18. OFFLINE AND POOR-CONNECTIVITY SUPPORT
+
+Design the application as a Progressive Web App.
+
+Implement:
+
+- Installable application manifest.
+- Service worker for suitable static asset caching.
+- IndexedDB for explicitly permitted local data.
+- Offline status indicator.
+- Pending synchronization queue.
+- Retry handling.
+- Duplicate-submission protection.
+- Synchronization status.
+- Conflict handling.
+- Clear pending and failed transaction states.
+
+Cache only the minimum data required for authorized operations.
+
+Do not store sensitive authentication tokens or confidential records insecurely.
+
+## Offline sale requirements
+
+Each offline sale must have a unique client-generated transaction identifier and idempotency key.
+
+Record locally:
+
+- Transaction identifier.
+- Store identifier.
+- Cashier identity or authorized offline session.
+- Items and quantities.
+- Price snapshot.
+- Payment information.
+- Local timestamp.
+- Synchronization status.
+
+When connectivity returns:
+
+1. Authenticate and validate the synchronization request.
+2. Confirm that the user remains authorized.
+3. Verify the store, products, price policy, and transaction identifier.
+4. Revalidate inventory and other business constraints.
+5. Process the transaction atomically if valid.
+6. Return the authoritative server result.
+7. Mark the local transaction synchronized only after successful confirmation.
+8. Provide a review workflow for rejected or conflicting transactions.
+
+Do not silently accept conflicting offline sales that would make stock negative.
+
+If the business needs guaranteed offline selling, design explicit stock allocation or device-level inventory limits. Document the trade-off: multiple disconnected devices cannot safely sell the same unallocated final item while guaranteeing global stock consistency.
+
+If a transaction cannot synchronize, retain it securely as pending or rejected and show the reason. Never represent it as centrally confirmed.
+
+---
+
+# 19. NOTIFICATIONS
+
+Implement an in-app notification centre.
+
+Notify authorized users about:
+
+- Low stock.
+- Out-of-stock products.
+- Expiring products.
+- Pending orders.
+- Failed payments.
+- Supplier deliveries.
+- Stock discrepancies.
+- Failed synchronization.
+- Unusual inventory adjustments.
+- Refund approval requests.
+
+Customers may receive order-status notifications.
+
+Design optional email, SMS, and messaging integrations behind provider interfaces.
+
+Do not require paid external services for the core MVP.
+
+Include notification preferences, read/unread states, and appropriate rate limiting.
+
+---
+
+# 20. AUDIT LOGGING AND SECURITY
+
+Create audit records for sensitive operations.
+
+Record:
+
+- Actor.
+- Business and store.
+- Action.
+- Affected entity.
+- Timestamp.
+- Relevant before-and-after values where appropriate.
+- Reason.
+- Correlation or transaction identifier.
+
+Audit logs must not be editable by ordinary users.
+
+Security requirements:
+
+- Enforce Row Level Security on all applicable tables.
+- Enforce business and store authorization on server-side operations.
+- Validate all inputs.
+- Protect against insecure direct object references.
+- Protect sensitive endpoints against abuse.
+- Rate-limit authentication and sensitive operations where practical.
+- Use secure session handling.
+- Never expose private service credentials.
+- Restrict file uploads by type and size.
+- Use private storage policies for confidential documents.
+- Validate payment-provider signatures.
+- Avoid logging passwords, tokens, or payment secrets.
+- Provide safe error messages.
+- Use secure database migrations.
+- Document backup and recovery procedures.
+- Support account deactivation and appropriate data-retention policies.
+
+Implement a threat model covering cross-tenant access, unauthorized refunds, stock manipulation, replayed requests, concurrent sales, malicious file uploads, and compromised accounts.
+
+---
+
+# 21. DATABASE SCHEMA
+
+Design normalized PostgreSQL tables with appropriate constraints, indexes, foreign keys, and RLS policies.
+
+At minimum, implement the following entities:
+
+1. profiles
+2. businesses
+3. business_memberships
+4. stores
+5. store_memberships or equivalent store permissions
+6. subscription_plans
+7. business_subscriptions
+8. categories
+9. products
+10. product_variants
+11. product_images
+12. inventory_balances
+13. inventory_batches where enabled
+14. stock_movements
+15. stock_reservations
+16. customers
+17. customer_addresses
+18. sales
+19. sale_items
+20. payments
+21. refunds
+22. returns
+23. orders
+24. order_items
+25. order_status_history
+26. suppliers
+27. purchase_orders
+28. purchase_order_items
+29. goods_receipts
+30. goods_receipt_items
+31. supplier_payments or supplier ledger entries
+32. expenses
+33. cashier_shifts
+34. stock_counts
+35. stock_count_items
+36. stock_transfers
+37. stock_transfer_items
+38. notifications
+39. audit_logs
+40. idempotency_records
+41. offline_sync_records where required.
+
+Additional tables may be introduced when justified.
+
+For every table, specify:
+
+- Primary key.
+- Business ownership.
+- Store ownership where applicable.
+- Foreign keys.
+- Unique constraints.
+- Check constraints.
+- Indexes.
+- Timestamps.
+- Deletion or archival policy.
+- RLS policies.
+- Expected access patterns.
+
+Use UUIDs or another suitable non-sequential identifier for internal records. Use separate human-readable reference numbers for receipts, orders, purchase orders, and similar documents.
+
+Do not use client-generated identifiers as proof of authorization.
+
+## Data integrity
+
+Use database-level guarantees for:
+
+- Nonnegative inventory by default.
+- Valid quantities and prices.
+- Valid sale totals.
+- Unique business-scoped SKUs.
+- Unique transaction idempotency keys.
+- Valid ownership relationships.
+- Allowed transaction statuses.
+- Preventing invalid stock transfers.
+- Preventing duplicate refunds beyond the refundable amount.
+- Preventing repeated processing of the same payment event.
+
+Document the inventory ledger and balance-reconciliation strategy.
+
+Create SQL migrations rather than relying on undocumented manual database changes.
+
+---
+
+# 22. REQUIRED SERVER-SIDE BUSINESS OPERATIONS
+
+Implement typed, validated server-side operations for:
+
+- Creating a sale.
+- Recording a payment.
+- Receiving stock.
+- Adjusting stock.
+- Transferring stock.
+- Creating and confirming an order.
+- Reserving and releasing inventory.
+- Processing a return.
+- Processing a refund.
+- Synchronizing offline sales.
+- Reconciling inventory balances.
+- Recording purchase receipts.
+
+Every operation must:
+
+1. Authenticate the caller.
+2. Determine the caller's authorized business and store.
+3. Validate the request schema.
+4. Validate product status and applicable pricing policy.
+5. Enforce permissions.
+6. Enforce idempotency where appropriate.
+7. Execute required changes in a database transaction.
+8. Return a typed result.
+9. Log the operation appropriately.
+10. Handle expected errors without corrupting records.
+
+For inventory-sensitive operations, use database functions or transactions with appropriate row locking or atomic conditional updates.
+
+Do not implement critical operations as several unrelated client-side requests.
+
+---
+
+# 23. USER INTERFACE AND VISUAL DESIGN
+
+Design a professional SaaS interface.
+
+## Brand direction
+
+- Primary colour: Deep navy blue.
+- Secondary colour: Blue.
+- Accent: Gold, used sparingly.
+- Neutral colours: White, light grey, slate, and charcoal.
+- Typography: Clean, readable sans-serif.
+- Iconography: Lucide React.
+- Layout: Spacious, consistent, and responsive.
+
+The design must feel like a credible business tool, not a generic AI-generated admin template.
+
+Use consistent spacing, typography, borders, shadows, and interaction patterns.
+
+Avoid excessive gradients, oversized headings, decorative animations, and unnecessary glass effects.
+
+## Main business layout
+
+Desktop:
+
+- Collapsible sidebar.
+- Business and store selector.
+- Search or command menu.
+- Notification centre.
+- User profile menu.
+- Main page header.
+- Breadcrumbs where helpful.
+- Responsive content area.
+
+Mobile:
+
+- Compact navigation.
+- Touch-friendly controls.
+- Accessible mobile menu.
+- Responsive data tables or card alternatives.
+- Fast access to checkout and product search.
+
+## Required screens
+
+### Public routes
+
+- /
+- /catalog
+- /catalog/:productId
+- /categories/:categoryId
+- /cart
+- /checkout
+- /track-order
+- /login
+- /register
+
+### Authentication and onboarding
+
+- /auth/login
+- /auth/register
+- /auth/forgot-password
+- /onboarding
+- /onboarding/business
+- /onboarding/store
+
+### Business application
+
+- /app/dashboard
+- /app/pos
+- /app/products
+- /app/products/new
+- /app/products/:productId
+- /app/categories
+- /app/inventory
+- /app/inventory/movements
+- /app/inventory/stock-counts
+- /app/inventory/transfers
+- /app/sales
+- /app/sales/:saleId
+- /app/returns
+- /app/orders
+- /app/orders/:orderId
+- /app/customers
+- /app/customers/:customerId
+- /app/suppliers
+- /app/purchases
+- /app/expenses
+- /app/reports
+- /app/staff
+- /app/notifications
+- /app/settings
+- /app/audit-logs
+
+### Platform administration
+
+- /platform/dashboard
+- /platform/businesses
+- /platform/subscriptions
+- /platform/settings
+
+Protect routes based on roles and permissions. Routes may be adjusted for a consistent routing convention, but all required functionality must remain accessible.
+
+---
+
+# 24. UX REQUIREMENTS
+
+Every screen must include appropriate:
+
+- Loading states.
+- Empty states.
+- Error states.
+- Success feedback.
+- Validation messages.
+- Confirmation dialogs for destructive or sensitive actions.
+- Search and filtering where relevant.
+- Pagination for large datasets.
+- Keyboard accessibility.
+- Accessible labels.
+- Responsive layouts.
+- Useful tooltips where appropriate.
+
+Do not use browser alert boxes as the primary interface for normal interactions.
+
+Use toast notifications, inline errors, and confirmation dialogs.
+
+For long-running actions, display progress and prevent duplicate submissions.
+
+For stock adjustments, refunds, cancellations, and other sensitive actions, clearly show the impact before confirmation.
+
+---
+
+# 25. LANGUAGE, CURRENCY, AND LOCALIZATION
+
+Support English and French throughout the user interface.
+
+Implement centralized translation dictionaries rather than scattering hardcoded labels across components.
+
+Use locale-aware formatting for:
+
+- FCFA amounts.
+- Dates.
+- Times.
+- Numbers.
+- Quantities.
+
+Store monetary values using a consistent currency-safe strategy and store timestamps in UTC. Convert timestamps for display using the configured business timezone.
+
+Display the currency consistently as FCFA or XAF.
+
+Allow future support for additional currencies without redesigning the database.
+
+Do not assume every business uses the same tax rules. Make tax behaviour configurable and avoid hardcoding unverified local tax rates.
+
+---
+
+# 26. IMPORTS, EXPORTS, AND PRINTING
+
+Implement:
+
+- CSV product import.
+- Import preview and validation.
+- Duplicate detection.
+- Row-level import errors.
+- Downloadable import templates.
+- Product export.
+- Inventory export.
+- Sales export.
+- Report export.
+- Printable receipts.
+- Printable stock reports.
+- Customer statements.
+- Purchase order printing.
+
+Validate uploaded files on the server where applicable.
+
+Do not trust spreadsheet formulas or uploaded content.
+
+Use clear import summaries showing successful rows, rejected rows, and the reasons for rejection.
+
+---
+
+# 27. SUBSCRIPTIONS AND FUTURE SAAS SUPPORT
+
+Prepare the architecture for subscription plans without making paid subscriptions necessary for local development.
+
+Example future tiers:
+
+- Starter.
+- Basic.
+- Business.
+- Multi-store.
+
+Potential limits include:
+
+- Number of products.
+- Number of staff accounts.
+- Number of branches.
+- Report history.
+- Advanced integrations.
+
+Implement subscription checks centrally if subscription enforcement is enabled.
+
+Do not lock users out of their own business records merely because a subscription payment fails. Define a safe, documented restricted-access mode.
+
+Do not implement fabricated payment verification. Any real billing integration must use a supported payment provider and verified server-side events.
+
+---
+
+# 28. TESTING REQUIREMENTS
+
+Write automated tests throughout development.
+
+## Unit tests
+
+Test:
+
+- Money calculations.
+- Discount calculations.
+- Tax calculations.
+- Quantity validation.
+- Stock status classification.
+- Profit calculations.
+- Date and report filtering.
+- Order state transitions.
+- Permission checks.
+
+## Integration tests
+
+Test:
+
+- Product creation.
+- Stock receiving.
+- Successful sale.
+- Failed sale.
+- Concurrent sales.
+- Returns.
+- Refund limits.
+- Order reservations.
+- Purchase receipt processing.
+- Multi-tenant isolation.
+- RLS policies.
+- Offline synchronization.
+- Idempotency.
+- Inventory reconciliation.
+
+## End-to-end tests
+
+Test at least the following complete journeys:
+
+### Journey A: New business
+
+Register an owner, create a business, create a store, and add a product.
+
+### Journey B: Sale and stock update
+
+Add 50 units of a product, sell 3 units, and confirm the final quantity is 47.
+
+### Journey C: Insufficient stock
+
+Attempt to sell more units than are available and confirm the sale fails without partial database changes.
+
+### Journey D: Concurrent checkout
+
+Attempt two concurrent sales for the same last unit and confirm that only one succeeds.
+
+### Journey E: Customer availability
+
+Confirm that the public catalogue reflects the latest confirmed stock status.
+
+### Journey F: Permissions
+
+Confirm that a cashier cannot access restricted administration or financial functions.
+
+### Journey G: Return
+
+Return an item, record its disposition, and verify the correct stock and financial effects.
+
+### Journey H: Offline synchronization
+
+Submit an offline transaction, reconnect, synchronize it once, and confirm repeated synchronization does not duplicate the sale.
+
+### Journey I: Tenant isolation
+
+Attempt to access another business's products, orders, customers, reports, and inventory using altered identifiers. All unauthorized access must fail.
+
+### Journey J: Reporting
+
+Create known test transactions and verify that the resulting revenue, cost, and profit reports match the expected calculations.
+
+Use test fixtures and automated database setup where possible. Never test destructive operations against production data.
+
+---
+
+# 29. DEVELOPMENT PROCESS
+
+Develop the project in phases.
+
+Do not attempt to generate every feature in one enormous, unverified code-generation step.
+
+## Phase 1: Inspect and plan
+
+- Inspect the existing project.
+- Confirm the environment and package manager.
+- Identify existing dependencies and working features.
+- Create an implementation plan.
+- Define the architecture and database model.
+- Document important business rules.
+- Identify required environment variables.
+- Identify external integrations that require credentials.
+
+## Phase 2: Foundation
+
+- Configure React, TypeScript, and Vite.
+- Configure Tailwind CSS and UI components.
+- Configure routing.
+- Configure Supabase.
+- Implement authentication.
+- Create database migrations.
+- Implement business and store onboarding.
+- Configure RLS and permissions.
+
+## Phase 3: Inventory core
+
+- Implement categories and products.
+- Implement stock balances and movements.
+- Implement stock receiving.
+- Implement stock adjustment approvals.
+- Build product and inventory screens.
+- Add inventory tests.
+
+## Phase 4: Sales
+
+- Build the point-of-sale interface.
+- Implement server-side sale processing.
+- Implement payments and receipts.
+- Implement returns and reversals.
+- Add transaction and concurrency tests.
+
+## Phase 5: Customer experience
+
+- Build the public catalogue.
+- Implement availability updates.
+- Implement carts and orders.
+- Implement order management.
+- Add customer order tracking.
+
+## Phase 6: Business operations
+
+- Implement suppliers and purchasing.
+- Implement expenses.
+- Implement customer credit.
+- Build reports and analytics.
+- Implement notifications.
+- Implement audit logs.
+
+## Phase 7: Resilience and expansion
+
+- Implement the PWA.
+- Implement controlled offline synchronization.
+- Add localization.
+- Add CSV import/export.
+- Prepare subscription support.
+- Add optional integration interfaces.
+
+## Phase 8: Quality assurance
+
+- Run type checking.
+- Run linting.
+- Run unit and integration tests.
+- Run end-to-end tests.
+- Audit RLS and permissions.
+- Check responsive layouts.
+- Check accessibility.
+- Check database performance.
+- Verify the deployment configuration.
+
+After each phase, summarize what was implemented, what was tested, what remains incomplete, and any required manual configuration.
+
+Do not claim a test passed unless it was actually run and passed.
+
+---
+
+# 30. ENVIRONMENT AND SETUP
+
+Create an `.env.example` file containing placeholders for required configuration.
+
+For example:
+
+VITE_SUPABASE_URL=
+VITE_SUPABASE_ANON_KEY=
+
+Use the current recommended Supabase publishable-key configuration where appropriate for the installed SDK.
+
+Never include a service-role key in any `VITE_` environment variable.
+
+Configure privileged server-side secrets only in the appropriate server environment.
+
+Create:
+
+- README.md.
+- `.env.example`.
+- Database migrations.
+- Seed data for local development.
+- Testing instructions.
+- Deployment instructions.
+- Supabase setup instructions.
+- Troubleshooting documentation.
+- A documented initial administrator setup procedure.
+
+The seed data should be clearly identified as development or demonstration data.
+
+Never place real customer information or production credentials in seed files.
+
+---
+
+# 31. PERFORMANCE AND RELIABILITY
+
+Implement:
+
+- Pagination for large lists.
+- Server-side search and filtering where appropriate.
+- Database indexes for frequent queries.
+- Efficient reporting queries.
+- Lazy loading of suitable routes.
+- Image optimization.
+- Sensible caching.
+- Realtime subscription cleanup.
+- Error boundaries.
+- Retry policies for safe operations.
+- Request cancellation when appropriate.
+- Idempotency for sensitive requests.
+- Monitoring hooks for unexpected failures.
+
+Do not cache confidential data across business sessions.
+
+Do not use optimistic updates for critical inventory transactions in a way that falsely represents unconfirmed changes as successful.
+
+The interface may show a pending state, but authoritative stock changes must come from the backend.
+
+---
+
+# 32. ACCEPTANCE CRITERIA
+
+The first release is acceptable only when all of the following are true:
+
+1. The application runs locally using documented instructions.
+2. Users can register and authenticate.
+3. An authorized business owner can create a business and store.
+4. Products can be created, edited, searched, and archived.
+5. Inventory quantities are persisted in PostgreSQL.
+6. Stock receiving and adjustments create traceable movements.
+7. A successful sale reduces stock correctly.
+8. An unsuccessful sale does not leave partial inventory or financial changes.
+9. Concurrent checkout cannot oversell inventory.
+10. Customers can browse public products and see current availability.
+11. Customers can submit orders and authorized staff can process them.
+12. Payment status is separate from order status.
+13. Authorized users can view sales and inventory reports.
+14. Sensitive operations enforce server-side permissions.
+15. Business data is isolated using database-enforced policies.
+16. Completed transactions cannot be silently erased.
+17. The application handles loading, errors, and empty states.
+18. The main workflows work on mobile and desktop.
+19. Critical business rules have automated tests.
+20. The project contains usable documentation and no exposed privileged secrets.
+
+---
+
+# 33. FINAL INSTRUCTIONS TO THE CODING AGENT
+
+Start by inspecting the current project and reporting the existing structure, framework, dependencies, and setup status.
+
+Then begin implementation rather than stopping at a proposal.
+
+If the repository is empty, scaffold the project using the specified React and TypeScript stack.
+
+Implement a complete vertical slice first:
+
+1. Business authentication.
+2. Business and store setup.
+3. Product creation.
+4. Initial stock receiving.
+5. A working point-of-sale transaction.
+6. Atomic stock deduction.
+7. Public availability updates.
+8. Automated tests for the entire workflow.
+
+After that vertical slice passes its tests, continue implementing the remaining modules in the phases above.
+
+Prioritize working functionality, security, data integrity, and maintainable code over superficial visual completeness.
+
+If credentials or external services are unavailable, build the surrounding application correctly, document the missing configuration, and continue with other independent tasks.
+
+Do not fabricate successful database operations, payment confirmations, reports, or tests.
+
+Do not leave critical buttons as decorative elements. Every visible action must work, be intentionally disabled with an explanation, or be clearly identified as not yet implemented.
+
+At the end of each phase, provide:
+
+- Features implemented.
+- Files and modules created or changed.
+- Database migrations applied or added.
+- Tests executed and their actual results.
+- Outstanding issues.
+- Required environment variables.
+- Exact commands to run the application and tests.
+- The next implementation phase.
+
+The final deliverable must be a working, tested, documented React application with a real backend and database, suitable for a controlled pilot with real retailers in Bamenda, Cameroon.
+
+Begin with repository inspection, then implement Phase 1 and proceed into the first working vertical slice.
